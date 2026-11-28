@@ -19,6 +19,7 @@ import java.util.Optional;
 import javax.annotation.Priority;
 import javax.ws.rs.HttpMethod;
 import javax.ws.rs.container.ContainerRequestContext;
+import javax.ws.rs.container.ContainerResponseContext;
 import javax.ws.rs.core.MultivaluedMap;
 import javax.ws.rs.core.Response;
 import javax.ws.rs.core.Response.Status;
@@ -32,7 +33,7 @@ import org.glassfish.jersey.server.ExtendedUriInfo;
 import org.gusdb.fgputil.IoUtil;
 import org.gusdb.fgputil.web.RequestData;
 import org.gusdb.wdk.model.WdkModel;
-import org.gusdb.wdk.model.user.User;
+import org.gusdb.wdk.service.BearerTokens.TokenStatus;
 import org.gusdb.wdk.service.service.SystemService;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -48,7 +49,7 @@ import org.json.JSONObject;
  * the file.  ResponseFilter and WriterInterceptor methods are responsible for
  * deleting the file during response completion.
  */
-@Priority(200)
+@Priority(100)
 public class RequestLoggingFilter extends AbstractBookendFilter {
 
   public static final Logger LOG = Logger.getLogger(RequestLoggingFilter.class);
@@ -75,8 +76,8 @@ public class RequestLoggingFilter extends AbstractBookendFilter {
   }
 
   @Override
-  protected void onRequestBegin(RequestData request, ExtendedUriInfo uriInfo, WdkModel wdkModel, User user,
-      ContainerRequestContext requestContext) throws IOException {
+  protected void onRequestBegin(RequestData request, ExtendedUriInfo uriInfo, WdkModel wdkModel,
+      TokenStatus tokenStatus, ContainerRequestContext requestContext) throws IOException {
 
     // skip logging for prometheus metrics endpoint which overwhelms the logs
     boolean omitRequestLogging = uriInfo.getPath()
@@ -118,7 +119,7 @@ public class RequestLoggingFilter extends AbstractBookendFilter {
     // explicitly check if enabled to not impact performance if logging is turned off
     if (!omitRequestLogging && isLogEnabled()) {
       logRequestStart(
-          user,
+          tokenStatus,
           requestContext.getMethod(),
           uriInfo);
     }
@@ -161,9 +162,9 @@ public class RequestLoggingFilter extends AbstractBookendFilter {
     }
   }
 
-  public static void logRequestStart(User user, String method, UriInfo uriInfo) {
+  public static void logRequestStart(TokenStatus tokenStatus, String method, UriInfo uriInfo) {
 
-    StringBuilder log = new StringBuilder(getUserInfoStr(user))
+    StringBuilder log = new StringBuilder(getUserInfoStr(tokenStatus))
         .append(" HTTP ").append(method).append(" /").append(uriInfo.getPath());
 
     // add query params if present
@@ -184,14 +185,16 @@ public class RequestLoggingFilter extends AbstractBookendFilter {
   }
 
   @Override
-  protected void onRequestCompleteNoContent(RequestData request, ExtendedUriInfo uriInfo, WdkModel wdkModel,
-      User user, int httpStatus) {
-    // request is complete; log status
-    logRequestCompletion(request, user, httpStatus, "no content");
+  protected void onResponseBegin(RequestData request, ExtendedUriInfo uriInfo, WdkModel wdkModel,
+      TokenStatus tokenStatus, int httpStatus, ContainerResponseContext response, boolean hasResponseBody) {
+    if (!hasResponseBody) {
+      // performContentWrite will not run. request is complete; log status
+      logRequestCompletion(request, tokenStatus, httpStatus, "no content");
+    }
   }
 
   @Override
-  protected void performContentWrite(RequestData request, ExtendedUriInfo uriInfo, WdkModel wdkModel, User user,
+  protected void performContentWrite(RequestData request, ExtendedUriInfo uriInfo, WdkModel wdkModel, TokenStatus tokenStatus,
       int httpStatus, WriterInterceptorContext context) throws IOException {
     try {
       // replace the context's OutputStream with a wrapper that records the size of the request
@@ -202,22 +205,22 @@ public class RequestLoggingFilter extends AbstractBookendFilter {
       context.proceed();
 
       // response written successfully; log status
-      logRequestCompletion(request, user, httpStatus, countingOut.getByteCount() + " bytes written successfully");
+      logRequestCompletion(request, tokenStatus, httpStatus, countingOut.getByteCount() + " bytes written successfully");
     }
     catch (IOException e) {
       // exception while writing response body; log error, then status
       LOG.error("Failure to write response body", e);
-      logRequestCompletion(request, user, httpStatus, "response write failed");
+      logRequestCompletion(request, tokenStatus, httpStatus, "response write failed");
       throw e;
     }
   }
 
-  private static void logRequestCompletion(RequestData request, User user, int httpStatus, String bodyWriteStatus) {
+  private static void logRequestCompletion(RequestData request, TokenStatus tokenStatus, int httpStatus, String bodyWriteStatus) {
 
     // gather parameters for what action should be taken, then remove props from context object
-    Boolean omitRequestLogging = getAndRemoveProp(request, OMIT_REQUEST_LOGGING_PROP_KEY, Boolean.class);
-    RequestBodyAction action = getAndRemoveProp(request, REQUEST_LOGGING_ACTION_PROP_KEY, RequestBodyAction.class);
-    Path filePath = getAndRemoveProp(request, REQUEST_BODY_FILE_PATH_PROP_KEY, Path.class); // will be null if action is NONE
+    Boolean omitRequestLogging = (Boolean)request.removeAttribute(OMIT_REQUEST_LOGGING_PROP_KEY);
+    RequestBodyAction action = (RequestBodyAction)request.removeAttribute(REQUEST_LOGGING_ACTION_PROP_KEY);
+    Path filePath = (Path)request.removeAttribute(REQUEST_BODY_FILE_PATH_PROP_KEY); // will be null if action is NONE
 
     boolean isErrorStatus = httpStatus >= 500 && httpStatus < 600;
 
@@ -229,7 +232,7 @@ public class RequestLoggingFilter extends AbstractBookendFilter {
     // decide whether and what to log
     if (!omitRequestLogging && isLogEnabled()) {
       String details = isErrorStatus && action != RequestBodyAction.NONE ? ", Request Body:\n" + readRequestBody(filePath) : "";
-      LOG.log(LOG_LEVEL, getUserInfoStr(user) + " Request completed [" + httpStatus + "] " + bodyWriteStatus + details);
+      LOG.log(LOG_LEVEL, getUserInfoStr(tokenStatus) + " Request completed [" + httpStatus + "] " + bodyWriteStatus + details);
     }
 
     // delete the temporary request body file
@@ -243,9 +246,9 @@ public class RequestLoggingFilter extends AbstractBookendFilter {
     }
   }
 
-  private static String getUserInfoStr(User user) {
-    String userId = user == null ? "none" : String.valueOf(user.getUserId());
-    String guest = user == null || user.isGuest() ? "G" : "R";
+  private static String getUserInfoStr(TokenStatus tokenStatus) {
+    String userId = tokenStatus.isValid() ? tokenStatus.getLeft().getUserId() : "none";
+    String guest = tokenStatus.isUnauthenticatedOrGuest() ? "G" : "R";
     return "user(" + guest + ")=" + userId;
   }
 

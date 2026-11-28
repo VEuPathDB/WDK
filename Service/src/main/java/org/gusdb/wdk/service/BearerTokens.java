@@ -4,7 +4,7 @@ import javax.ws.rs.container.ContainerRequestContext;
 import javax.ws.rs.core.Cookie;
 import javax.ws.rs.core.HttpHeaders;
 
-import org.gusdb.fgputil.Tuples.TwoTuple;
+import org.gusdb.fgputil.Tuples.ThreeTuple;
 import org.gusdb.fgputil.functional.Either;
 import org.gusdb.fgputil.web.RequestData;
 import org.gusdb.oauth2.client.OAuthClient;
@@ -22,45 +22,76 @@ public class BearerTokens {
     EXPIRED;
   }
 
-  public static class Unauthenticated extends TwoTuple<BadTokenStatus,Exception> {
+  public static class Unauthenticated extends ThreeTuple<String, BadTokenStatus,Exception> {
 
     private static Unauthenticated missing() {
-      return new Unauthenticated(BadTokenStatus.MISSING, new NullPointerException());
+      return new Unauthenticated(null, BadTokenStatus.MISSING, new NullPointerException());
     }
 
-    private static Unauthenticated invalid(InvalidTokenException e) {
-      return new Unauthenticated(BadTokenStatus.INVALID, e);
+    private static Unauthenticated invalid(String rawToken, InvalidTokenException e) {
+      return new Unauthenticated(rawToken, BadTokenStatus.INVALID, e);
     }
 
-    private static Unauthenticated expired(ExpiredTokenException e) {
-      return new Unauthenticated(BadTokenStatus.INVALID, e);
+    private static Unauthenticated expired(String rawToken, ExpiredTokenException e) {
+      return new Unauthenticated(rawToken, BadTokenStatus.INVALID, e);
     }
 
-    private Unauthenticated(BadTokenStatus status, Exception cause) {
-      super(status,cause);
+    private Unauthenticated(String rawToken, BadTokenStatus status, Exception cause) {
+      super(rawToken, status,cause);
     }
 
-    public BadTokenStatus getStatus() {
+    public String getRawToken() {
       return getFirst();
     }
 
-    public Exception getCause() {
+    public BadTokenStatus getStatus() {
       return getSecond();
+    }
+
+    public Exception getCause() {
+      return getThird();
     }
   }
 
-  public static Either<ValidatedToken,Unauthenticated> getBearerTokenStatus(String rawToken, WdkModel wdkModel) {
+  public static class TokenStatus extends Either<ValidatedToken,Unauthenticated> {
+
+    public static TokenStatus valid(ValidatedToken token) {
+      return new TokenStatus(token, null);
+    }
+
+    public static TokenStatus unauthenticated(Unauthenticated badAuth) {
+      return new TokenStatus(null, badAuth);
+    }
+
+    private TokenStatus(ValidatedToken left, Unauthenticated right) {
+      super(left, right);
+    }
+
+    public boolean isValid() {
+      return isLeft();
+    }
+
+    public boolean isUnauthenticatedOrGuest() {
+      return isRight() || getLeft().isGuest();
+    }
+
+    public boolean isMissing() {
+      return isRight() && getRight().getStatus() == BadTokenStatus.MISSING;
+    }
+  }
+
+  public static TokenStatus getBearerTokenStatus(String rawToken, WdkModel wdkModel) {
     if (rawToken == null) {
-      return Either.right(Unauthenticated.missing());
+      return TokenStatus.unauthenticated(Unauthenticated.missing());
     }
     try {
-      return Either.left(new UserFactory(wdkModel).validateBearerToken(rawToken));
+      return TokenStatus.valid(new UserFactory(wdkModel).validateBearerToken(rawToken));
     }
     catch(InvalidTokenException e) {
-      return Either.right(Unauthenticated.invalid(e));
+      return TokenStatus.unauthenticated(Unauthenticated.invalid(rawToken, e));
     }
     catch(ExpiredTokenException e) {
-      return Either.right(Unauthenticated.expired(e));
+      return TokenStatus.unauthenticated(Unauthenticated.expired(rawToken, e));
     }
   }
 

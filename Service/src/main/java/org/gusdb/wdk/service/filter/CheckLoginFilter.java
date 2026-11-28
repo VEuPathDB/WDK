@@ -1,65 +1,45 @@
 package org.gusdb.wdk.service.filter;
 
 import java.io.IOException;
+import java.util.function.Function;
 
 import javax.annotation.Priority;
-import javax.inject.Inject;
-import javax.inject.Provider;
-import javax.servlet.ServletContext;
-import javax.servlet.http.HttpServletRequest;
 import javax.ws.rs.ForbiddenException;
 import javax.ws.rs.NotAuthorizedException;
 import javax.ws.rs.WebApplicationException;
 import javax.ws.rs.container.ContainerRequestContext;
-import javax.ws.rs.container.ContainerRequestFilter;
 import javax.ws.rs.container.ContainerResponseContext;
-import javax.ws.rs.container.ContainerResponseFilter;
-import javax.ws.rs.core.Context;
 import javax.ws.rs.core.HttpHeaders;
 import javax.ws.rs.core.MultivaluedMap;
 import javax.ws.rs.core.NewCookie;
 import javax.ws.rs.core.Response;
 import javax.ws.rs.core.Response.Status;
+import javax.ws.rs.ext.WriterInterceptorContext;
 
 import org.apache.log4j.Logger;
-import org.glassfish.grizzly.http.server.Request;
+import org.glassfish.jersey.server.ExtendedUriInfo;
 import org.gusdb.fgputil.Tuples.TwoTuple;
-import org.gusdb.fgputil.web.ApplicationContext;
 import org.gusdb.fgputil.web.CookieBuilder;
 import org.gusdb.fgputil.web.RequestData;
 import org.gusdb.oauth2.client.ValidatedToken;
-import org.gusdb.oauth2.exception.ExpiredTokenException;
-import org.gusdb.oauth2.exception.InvalidTokenException;
-import org.gusdb.wdk.controller.ContextLookup;
 import org.gusdb.wdk.model.Utilities;
 import org.gusdb.wdk.model.WdkModel;
 import org.gusdb.wdk.model.WdkModelException;
 import org.gusdb.wdk.model.WdkRuntimeException;
 import org.gusdb.wdk.model.user.User;
 import org.gusdb.wdk.model.user.UserFactory;
-import org.gusdb.wdk.service.BearerTokens;
+import org.gusdb.wdk.service.BearerTokens.TokenStatus;
 import org.gusdb.wdk.service.service.SessionService;
 import org.gusdb.wdk.service.service.SystemService;
 
-@Priority(30)
-public class CheckLoginFilter implements ContainerRequestFilter, ContainerResponseFilter {
+@Priority(250)
+public class CheckLoginFilter extends AbstractBookendFilter {
 
   private static final Logger LOG = Logger.getLogger(CheckLoginFilter.class);
 
   private static final String TOKEN_COOKIE_VALUE_TO_SET = "tokenCookieValueToSet";
 
   private static final String LEGACY_WDK_LOGIN_COOKIE_NAME = "wdk_check_auth";
-
-  @Context
-  protected ServletContext _servletContext;
-
-  @Inject
-  protected Provider<HttpServletRequest> _servletRequest;
-
-  @Inject
-  protected Provider<Request> _grizzlyRequest;
-
-  protected WdkModel _wdkModel;
 
   /*** The following three methods control the default behavior for WDK endpoints ***/
 
@@ -106,75 +86,83 @@ public class CheckLoginFilter implements ContainerRequestFilter, ContainerRespon
   /**
    * @return additional explanation to be returned with 401/403 responses
    */
-  protected String getAdditionalUnauthorizedMessage() {
+  protected String getAdditionalUnauthorizedMessage(WdkModel wdkModel) {
     return "";
   }
 
-  private NotAuthorizedException getNotAuthorizedException(String reason) {
-    return new NotAuthorizedException(Response.status(Status.UNAUTHORIZED)
-        .entity(reason + getAdditionalUnauthorizedMessage())
-        .build());
-  }
-
   @Override
-  public void filter(ContainerRequestContext requestContext) throws IOException {
+  protected void onRequestBegin(RequestData request, ExtendedUriInfo uriInfo, WdkModel wdkModel,
+      TokenStatus tokenStatus, ContainerRequestContext requestContext) throws IOException {
+
     // skip endpoints which do not require auth nor a guest user; prevents guests from being unnecessarily created
     String requestPath = requestContext.getUriInfo().getPath();
     if (isPathToSkip(requestPath)) return;
 
-    ApplicationContext context = ContextLookup.getApplicationContext(_servletContext);
-    RequestData request = ContextLookup.getRequest(_servletRequest.get(), _grizzlyRequest.get());
-    _wdkModel = ContextLookup.getWdkModel(context);
-    UserFactory factory = _wdkModel.getUserFactory();
+    String rawToken = tokenStatus.isValid()
+        ? tokenStatus.getLeft().getTokenValue()
+        : tokenStatus.getRight().getRawToken();
 
-    // try to find submitted bearer token
-    String rawToken = BearerTokens.findRawBearerToken(request, requestContext);
+    UserFactory factory = wdkModel.getUserFactory();
 
     try {
-      if (rawToken == null) {
-        // no credentials submitted; check requirements of this path
-        if (isValidTokenRequired(requestPath)) {
-          LOG.warn("Did not received bearer token as required for path:" + requestPath);
-          throw getNotAuthorizedException(MISSING_OR_INVALID_TOKEN);
-        }
-        // if allowed, automatically create a guest to use on this request
-        if (isGuestUserAllowed(requestPath)) {
-          useNewGuest(factory, request, requestContext, requestPath);
+      if (tokenStatus.isValid()) {
+        ValidatedToken token = tokenStatus.getLeft();
+        User user = factory.convertToUser(token);
+        if (!user.isGuest() || isGuestUserAllowed(requestPath)) {
+          setRequestAttributes(request, token, user);
+          LOG.info("Validated successfully.  Request will be processed for " +
+              (user.isGuest() ? "guest" : "registered") + " user " + user.getUserId());
         }
         else {
-          // no authentication provided, and guests are disallowed
-          throw getNotAuthorizedException(MISSING_OR_INVALID_TOKEN);
+          // valid guest token submitted, but guests disallowed for this path
+          throw new ForbiddenException(REGISTERED_USERS_ONLY + getAdditionalUnauthorizedMessage(wdkModel));
         }
       }
       else {
-        try {
-          // validate submitted token
-          ValidatedToken token = factory.validateBearerToken(rawToken);
-          User user = factory.convertToUser(token);
-          if (!user.isGuest() || isGuestUserAllowed(requestPath)) {
-            setRequestAttributes(request, token, user);
-            LOG.info("Validated successfully.  Request will be processed for " +
-                (user.isGuest() ? "guest" : "registered") + " user " + user.getUserId());
-          }
-          else {
-            // valid guest token submitted, but guests disallowed for this path
-            throw new ForbiddenException(REGISTERED_USERS_ONLY + getAdditionalUnauthorizedMessage());
-          }
-        }
-        catch (ExpiredTokenException e) {
-          if (isGuestUserAllowed(requestPath)) {
-            // token is expired, but a new guest token is allowed to be generated,
-            //   which will hopefully inspire them to log back in
-            useNewGuest(factory, request, requestContext, requestPath);
-          }
-          else {
-            throw getNotAuthorizedException(EXPIRED_TOKEN);
-          }
-        }
-        catch (InvalidTokenException e) {
-          // passed token is invalid; throw 401
-          LOG.warn("Received invalid bearer token for auth: " + rawToken);
-          throw getNotAuthorizedException(MISSING_OR_INVALID_TOKEN);
+
+        Function<String,NotAuthorizedException> getNotAuthorizedException = reason ->
+          new NotAuthorizedException(Response.status(Status.UNAUTHORIZED)
+            .entity(reason + getAdditionalUnauthorizedMessage(wdkModel))
+            .build());
+
+        switch(tokenStatus.getRight().getStatus()) {
+
+          case EXPIRED:
+            if (isGuestUserAllowed(requestPath)) {
+              // token is expired, but a new guest token is allowed to be generated,
+              //   which will hopefully inspire them to log back in
+              useNewGuest(factory, request, requestPath);
+              break;
+            }
+            else {
+              throw getNotAuthorizedException.apply(EXPIRED_TOKEN);
+            }
+
+          case INVALID:
+            // passed token is invalid; throw 401
+            LOG.warn("Received invalid bearer token for auth: " + rawToken);
+            throw getNotAuthorizedException.apply(MISSING_OR_INVALID_TOKEN);
+
+          case MISSING:
+            // no credentials submitted; check requirements of this path
+            if (isValidTokenRequired(requestPath)) {
+              LOG.warn("Did not received bearer token as required for path:" + requestPath);
+              throw getNotAuthorizedException.apply(MISSING_OR_INVALID_TOKEN);
+            }
+            // if allowed, automatically create a guest to use on this request
+            if (isGuestUserAllowed(requestPath)) {
+              useNewGuest(factory, request, requestPath);
+              break;
+            }
+            else {
+              // no authentication provided, and guests are disallowed
+              throw getNotAuthorizedException.apply(MISSING_OR_INVALID_TOKEN);
+            }
+
+          default:
+            // this should never happen
+            throw new IllegalArgumentException("Unsupported status: " + tokenStatus.getRight().getStatus());
+          
         }
       }
     }
@@ -186,7 +174,7 @@ public class CheckLoginFilter implements ContainerRequestFilter, ContainerRespon
     }
   }
 
-  private void useNewGuest(UserFactory factory, RequestData request, ContainerRequestContext requestContext, String requestPath) throws WdkModelException {
+  private void useNewGuest(UserFactory factory, RequestData request, String requestPath) throws WdkModelException {
     TwoTuple<ValidatedToken,User> guestPair = factory.createUnregisteredUser();
     ValidatedToken token = guestPair.getFirst();
     User user = guestPair.getSecond();
@@ -195,7 +183,7 @@ public class CheckLoginFilter implements ContainerRequestFilter, ContainerRespon
     LOG.info("Created new guest user [" + user.getUserId() + "] for request to path: /" + requestPath);
 
     // set flag indicating that cookies should be added to response containing the new token
-    requestContext.setProperty(TOKEN_COOKIE_VALUE_TO_SET, token.getTokenValue());
+    request.setAttribute(TOKEN_COOKIE_VALUE_TO_SET, token.getTokenValue());
   }
 
   private void setRequestAttributes(RequestData request, ValidatedToken token, User user) {
@@ -205,11 +193,12 @@ public class CheckLoginFilter implements ContainerRequestFilter, ContainerRespon
   }
 
   @Override
-  public void filter(ContainerRequestContext requestContext, ContainerResponseContext responseContext)
-      throws IOException {
-    MultivaluedMap<String,Object> headers = responseContext.getHeaders();
-    if (requestContext.getPropertyNames().contains(TOKEN_COOKIE_VALUE_TO_SET)) {
-      String tokenValue = (String)requestContext.getProperty(TOKEN_COOKIE_VALUE_TO_SET);
+  protected void onResponseBegin(RequestData request, ExtendedUriInfo uriInfo,
+      WdkModel wdkModel, TokenStatus tokenStatus, int httpStatus, ContainerResponseContext response, boolean hasResponseBody) {
+
+    MultivaluedMap<String,Object> headers = response.getHeaders();
+    if (request.getAttributeMap().containsKey(TOKEN_COOKIE_VALUE_TO_SET)) {
+      String tokenValue = (String)request.getAttribute(TOKEN_COOKIE_VALUE_TO_SET);
 
       // set cookie value for both Authorization cookie
       NewCookie authCookie = SessionService.getAuthCookie(tokenValue);
@@ -221,5 +210,12 @@ public class CheckLoginFilter implements ContainerRequestFilter, ContainerRespon
     cookie.setMaxAge(0);
     cookie.setPath("/");
     headers.add(HttpHeaders.SET_COOKIE, cookie.toJaxRsCookie().toString());
+  }
+
+  @Override
+  protected void performContentWrite(RequestData request, ExtendedUriInfo uriInfo, WdkModel wdkModel,
+      TokenStatus tokenStatus, int httpStatus, WriterInterceptorContext writerContext) throws IOException {
+    // nothing to do here but still need to perform write
+    writerContext.proceed();
   }
 }

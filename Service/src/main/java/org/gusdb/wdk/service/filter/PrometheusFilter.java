@@ -2,14 +2,15 @@ package org.gusdb.wdk.service.filter;
 
 import java.io.IOException;
 
+import javax.annotation.Priority;
 import javax.ws.rs.container.ContainerRequestContext;
-import javax.ws.rs.ext.Provider;
+import javax.ws.rs.container.ContainerResponseContext;
 import javax.ws.rs.ext.WriterInterceptorContext;
 
 import org.glassfish.jersey.server.ExtendedUriInfo;
 import org.gusdb.fgputil.web.RequestData;
 import org.gusdb.wdk.model.WdkModel;
-import org.gusdb.wdk.model.user.User;
+import org.gusdb.wdk.service.BearerTokens.TokenStatus;
 
 import io.prometheus.client.Counter;
 import io.prometheus.client.Histogram;
@@ -22,7 +23,7 @@ import io.prometheus.client.Histogram.Timer;
  * this filter is exposed by the <code>/metrics</code> endpoint.
  * </p>
  */
-@Provider
+@Priority(120)
 public class PrometheusFilter extends AbstractBookendFilter {
 
   private static final String TIMER_KEY = "prometheusRequestTimer";
@@ -46,8 +47,8 @@ public class PrometheusFilter extends AbstractBookendFilter {
     .register();
 
   @Override
-  protected void onRequestBegin(RequestData request, ExtendedUriInfo uriInfo, WdkModel wdkModel, User user,
-      ContainerRequestContext requestContext) throws IOException {
+  protected void onRequestBegin(RequestData request, ExtendedUriInfo uriInfo, WdkModel wdkModel,
+      TokenStatus tokenStatus, ContainerRequestContext requestContext) throws IOException {
 
     // find the matched path template for this request's URL and set on request
     String pathTemplate = getPathTemplate(uriInfo);
@@ -62,14 +63,16 @@ public class PrometheusFilter extends AbstractBookendFilter {
   }
 
   @Override
-  protected void onRequestCompleteNoContent(RequestData request, ExtendedUriInfo uriInfo, WdkModel wdkModel,
-      User user, int httpStatus) {
-    recordRequestComplete(request, httpStatus);
+  protected void onResponseBegin(RequestData request, ExtendedUriInfo uriInfo, WdkModel wdkModel,
+      TokenStatus tokenStatus, int httpStatus, ContainerResponseContext response, boolean hasResponseBody) {
+    if (!hasResponseBody) {
+      recordRequestComplete(request, httpStatus);
+    }
   }
 
   @Override
-  protected void performContentWrite(RequestData request, ExtendedUriInfo uriInfo, WdkModel wdkModel, User user,
-      int httpStatus, WriterInterceptorContext writerContext) throws IOException {
+  protected void performContentWrite(RequestData request, ExtendedUriInfo uriInfo, WdkModel wdkModel,
+      TokenStatus tokenStatus, int httpStatus, WriterInterceptorContext writerContext) throws IOException {
     try {
       writerContext.proceed();
     }
@@ -81,14 +84,14 @@ public class PrometheusFilter extends AbstractBookendFilter {
 
   public void recordRequestComplete(RequestData request, int responseStatus) {
 
-    String matchedUrlTemplate = getAndRemoveProp(request, MATCHED_URL_KEY, String.class);
+    String matchedUrlTemplate = (String)request.removeAttribute(MATCHED_URL_KEY);
 
     // response filter executes for all responses, but only matched requests were
     //   processed by the request filter above; unmatched requests can be safely ignored
     if (matchedUrlTemplate != null) {
 
       // retrieve timer child and tell it to report request duration, then remove
-      getAndRemoveProp(request, TIMER_KEY, Timer.class).observeDuration();
+      ((Timer)request.removeAttribute(TIMER_KEY)).observeDuration();
 
       // increment count for requests of this type
       REQUEST_COUNTER
