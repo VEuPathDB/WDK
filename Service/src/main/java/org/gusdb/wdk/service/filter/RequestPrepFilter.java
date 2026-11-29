@@ -12,6 +12,7 @@ import javax.ws.rs.container.ContainerRequestFilter;
 import javax.ws.rs.core.Context;
 import javax.ws.rs.ext.WriterInterceptorContext;
 
+import org.apache.log4j.Logger;
 import org.glassfish.grizzly.http.server.Request;
 import org.gusdb.fgputil.web.RequestData;
 import org.gusdb.wdk.controller.ContextLookup;
@@ -27,6 +28,8 @@ import org.gusdb.wdk.service.BearerTokens.TokenStatus;
  */
 @Priority(50)
 public class RequestPrepFilter implements ContainerRequestFilter {
+
+  private static final Logger LOG = Logger.getLogger(RequestPrepFilter.class);
 
   public static final String REQUEST_DATA_ATTRIBUTE = "requestData";
   public static final String WDK_MODEL_ATTRIBUTE = Utilities.CONTEXT_KEY_WDK_MODEL_OBJECT;
@@ -44,6 +47,8 @@ public class RequestPrepFilter implements ContainerRequestFilter {
   @Override
   public void filter(ContainerRequestContext requestContext) throws IOException {
 
+    LOG.info("Running RequestPrepFilter");
+
     WdkModel wdkModel = ContextLookup.getWdkModel(_servletContext);
 
     RequestData request = ContextLookup.getRequest(_servletRequest.get(), _grizzlyRequest.get());
@@ -52,9 +57,9 @@ public class RequestPrepFilter implements ContainerRequestFilter {
         BearerTokens.findRawBearerToken(request, requestContext), wdkModel);
 
     // set commonly used objects on request for later access
-    requestContext.setProperty(WDK_MODEL_ATTRIBUTE, wdkModel);
-    requestContext.setProperty(REQUEST_DATA_ATTRIBUTE, request);
-    requestContext.setProperty(BEARER_TOKEN_STATUS_ATTRIBUTE, tokenStatus);
+    request.setAttribute(WDK_MODEL_ATTRIBUTE, wdkModel);
+    request.setAttribute(REQUEST_DATA_ATTRIBUTE, request);
+    request.setAttribute(BEARER_TOKEN_STATUS_ATTRIBUTE, tokenStatus);
   }
 
   public static RequestData getRequestData(ContainerRequestContext requestContext) {

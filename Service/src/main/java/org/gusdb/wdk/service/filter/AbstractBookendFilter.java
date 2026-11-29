@@ -11,6 +11,7 @@ import javax.ws.rs.container.ContainerResponseFilter;
 import javax.ws.rs.ext.WriterInterceptor;
 import javax.ws.rs.ext.WriterInterceptorContext;
 
+import org.apache.log4j.Logger;
 import org.glassfish.jersey.server.ContainerRequest;
 import org.glassfish.jersey.server.ExtendedUriInfo;
 import org.glassfish.jersey.uri.UriTemplate;
@@ -19,6 +20,8 @@ import org.gusdb.wdk.model.WdkModel;
 import org.gusdb.wdk.service.BearerTokens.TokenStatus;
 
 public abstract class AbstractBookendFilter implements ContainerRequestFilter, ContainerResponseFilter, WriterInterceptor {
+
+  private static final Logger LOG = Logger.getLogger(AbstractBookendFilter.class);
 
   private static final String URI_INFO_PROP_KEY = "uriInfo";
   private static final String HTTP_RESPONSE_STATUS_PROP_KEY = "httpResponseStatus";
@@ -34,6 +37,7 @@ public abstract class AbstractBookendFilter implements ContainerRequestFilter, C
 
   @Override
   public void filter(ContainerRequestContext requestContext) throws IOException {
+    LOG.info("Running " + getClass().getName());
 
     RequestData request = RequestPrepFilter.getRequestData(requestContext);
 
