@@ -1,5 +1,6 @@
 package org.gusdb.wdk.service;
 
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Predicate;
 
@@ -115,6 +116,11 @@ public class WdkServiceApplication extends Application {
     .toSet();
   }
 
+  @Override
+  public Map<String, Object> getProperties() {
+      return Map.of("jersey.config.server.tracing.type", "ALL",
+                    "jersey.config.server.tracing.threshold", "VERBOSE");
+  }
 
   /**
    * Convenience method for subclasses to filter WDK services by class

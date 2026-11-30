@@ -2,18 +2,23 @@ package org.gusdb.wdk.service.filter;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.stream.Stream;
 
 import javax.ws.rs.WebApplicationException;
 import javax.ws.rs.container.ContainerRequestContext;
 import javax.ws.rs.container.ContainerRequestFilter;
 import javax.ws.rs.container.ContainerResponseContext;
 import javax.ws.rs.container.ContainerResponseFilter;
+import javax.ws.rs.core.Configuration;
+import javax.ws.rs.core.Context;
 import javax.ws.rs.ext.WriterInterceptor;
 import javax.ws.rs.ext.WriterInterceptorContext;
 
 import org.apache.log4j.Logger;
 import org.glassfish.jersey.server.ContainerRequest;
 import org.glassfish.jersey.server.ExtendedUriInfo;
+import org.glassfish.jersey.server.ResourceConfig;
+import org.glassfish.jersey.server.ServerProperties;
 import org.glassfish.jersey.uri.UriTemplate;
 import org.gusdb.fgputil.web.RequestData;
 import org.gusdb.wdk.model.WdkModel;
@@ -23,6 +28,9 @@ public abstract class AbstractBookendFilter implements ContainerRequestFilter, C
 
   private static final Logger LOG = Logger.getLogger(AbstractBookendFilter.class);
 
+  @Context
+  Configuration config;
+  
   private static final String URI_INFO_PROP_KEY = "uriInfo";
   private static final String HTTP_RESPONSE_STATUS_PROP_KEY = "httpResponseStatus";
 
@@ -37,6 +45,7 @@ public abstract class AbstractBookendFilter implements ContainerRequestFilter, C
 
   @Override
   public void filter(ContainerRequestContext requestContext) throws IOException {
+
     LOG.info("Running filter(ContainerRequestContext): " + getClass().getName());
 
     RequestData request = RequestPrepFilter.getRequestData(requestContext);
@@ -53,11 +62,29 @@ public abstract class AbstractBookendFilter implements ContainerRequestFilter, C
     );
   }
 
+  void dumpFilters() {
+    Stream.concat(config.getClasses().stream(),
+                  config.getInstances().stream().map(Object::getClass))
+        .forEach(c -> config.getContracts(c).forEach((contract, prio) -> {
+            if (contract == ContainerRequestFilter.class
+                    || contract == ContainerResponseFilter.class) {
+                System.out.printf("%s  %s  priority=%d%n",
+                    contract.getSimpleName(), c.getName(), prio);
+            }
+        }));
+  }
+
   @Override
   public void filter(ContainerRequestContext requestContext, ContainerResponseContext responseContext) throws IOException {
 
     LOG.info("Running filter(ContainerRequestContext,ContainerResponseContext)" + getClass().getName());
+
+    LOG.info("Dumping Jersey filter configuration");
+    ResourceConfig rc = new ResourceConfig()
+        .property(ServerProperties.TRACING, "ALL")              // or "ON_DEMAND"
+        .property(ServerProperties.TRACING_THRESHOLD, "VERBOSE");
     
+
     RequestData request = RequestPrepFilter.getRequestData(requestContext);
 
     // pass along the response status to the interceptor to log after response body is written
