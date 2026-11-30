@@ -52,6 +52,7 @@ public class RequestPrepFilter implements ContainerRequestFilter {
     WdkModel wdkModel = ContextLookup.getWdkModel(_servletContext);
 
     RequestData request = ContextLookup.getRequest(_servletRequest.get(), _grizzlyRequest.get());
+    LOG.info("Found request to be: " + request);
 
     TokenStatus tokenStatus = BearerTokens.getBearerTokenStatus(
         BearerTokens.findRawBearerToken(request, requestContext), wdkModel);

@@ -37,7 +37,7 @@ public abstract class AbstractBookendFilter implements ContainerRequestFilter, C
 
   @Override
   public void filter(ContainerRequestContext requestContext) throws IOException {
-    LOG.info("Running " + getClass().getName());
+    LOG.info("Running filter(ContainerRequestContext): " + getClass().getName());
 
     RequestData request = RequestPrepFilter.getRequestData(requestContext);
 
@@ -56,6 +56,8 @@ public abstract class AbstractBookendFilter implements ContainerRequestFilter, C
   @Override
   public void filter(ContainerRequestContext requestContext, ContainerResponseContext responseContext) throws IOException {
 
+    LOG.info("Running filter(ContainerRequestContext,ContainerResponseContext)" + getClass().getName());
+    
     RequestData request = RequestPrepFilter.getRequestData(requestContext);
 
     // pass along the response status to the interceptor to log after response body is written
