@@ -68,8 +68,7 @@ public abstract class AbstractBookendFilter implements ContainerRequestFilter, C
         .forEach(c -> config.getContracts(c).forEach((contract, prio) -> {
             if (contract == ContainerRequestFilter.class
                     || contract == ContainerResponseFilter.class) {
-                System.out.printf("%s  %s  priority=%d%n",
-                    contract.getSimpleName(), c.getName(), prio);
+                LOG.info(contract.getSimpleName() + "  " + c.getName() + "  priority=" + prio);
             }
         }));
   }
@@ -80,10 +79,7 @@ public abstract class AbstractBookendFilter implements ContainerRequestFilter, C
     LOG.info("Running filter(ContainerRequestContext,ContainerResponseContext)" + getClass().getName());
 
     LOG.info("Dumping Jersey filter configuration");
-    ResourceConfig rc = new ResourceConfig()
-        .property(ServerProperties.TRACING, "ALL")              // or "ON_DEMAND"
-        .property(ServerProperties.TRACING_THRESHOLD, "VERBOSE");
-    
+    dumpFilters();
 
     RequestData request = RequestPrepFilter.getRequestData(requestContext);
 

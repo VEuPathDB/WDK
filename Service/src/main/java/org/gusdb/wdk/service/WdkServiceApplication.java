@@ -119,7 +119,7 @@ public class WdkServiceApplication extends Application {
   @Override
   public Map<String, Object> getProperties() {
       return Map.of("jersey.config.server.tracing.type", "ALL",
-                    "jersey.config.server.tracing.threshold", "VERBOSE");
+                    "jersey.config.server.tracing.threshold", "INFO");
   }
 
   /**
