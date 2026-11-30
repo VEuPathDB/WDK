@@ -16,6 +16,7 @@ import org.gusdb.wdk.service.filter.LoggingContextFilter;
 import org.gusdb.wdk.service.filter.MethodRewritingFilter;
 import org.gusdb.wdk.service.filter.PrometheusFilter;
 import org.gusdb.wdk.service.filter.RequestLoggingFilter;
+import org.gusdb.wdk.service.filter.RequestPrepFilter;
 import org.gusdb.wdk.service.provider.ExceptionMapper;
 import org.gusdb.wdk.service.provider.JsonSchemaProvider;
 import org.gusdb.wdk.service.service.AnswerService;
@@ -69,6 +70,7 @@ public class WdkServiceApplication extends Application {
     .add(ExceptionMapper.class)
 
     // add filter classes
+    .add(RequestPrepFilter.class)
     .add(PrometheusFilter.class)
     .add(CheckLoginFilter.class)
     .add(LoggingContextFilter.class)
