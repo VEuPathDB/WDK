@@ -27,6 +27,7 @@ import java.util.stream.Collectors;
 
 import org.apache.log4j.Logger;
 import org.gusdb.fgputil.AutoCloseableList;
+import org.gusdb.fgputil.FormatUtil;
 import org.gusdb.fgputil.Timer;
 import org.gusdb.fgputil.Tuples.TwoTuple;
 import org.gusdb.fgputil.db.pool.DatabaseInstance;
@@ -663,6 +664,7 @@ public class WdkModel implements ConnectionContainer, Manageable<WdkModel>, Auto
   }
 
   public DatabaseInstance getUserDb() {
+    LOG.info("UserDB requested!!!\n" + FormatUtil.getCurrentStackTrace());
     return userDb;
   }
 
