@@ -1,6 +1,7 @@
 package org.gusdb.wdk.service.filter;
 
 import java.io.IOException;
+import java.util.Optional;
 
 import javax.annotation.Priority;
 import javax.ws.rs.container.ContainerRequestContext;
@@ -66,13 +67,13 @@ public class PrometheusFilter extends AbstractBookendFilter {
   protected void onResponseBegin(RequestData request, ExtendedUriInfo uriInfo, WdkModel wdkModel,
       TokenStatus tokenStatus, int httpStatus, ContainerResponseContext response, boolean hasResponseBody) {
     if (!hasResponseBody) {
-      recordRequestComplete(request, httpStatus);
+      recordRequestComplete(request, Optional.of(httpStatus));
     }
   }
 
   @Override
   protected void performContentWrite(RequestData request, ExtendedUriInfo uriInfo, WdkModel wdkModel,
-      TokenStatus tokenStatus, int httpStatus, WriterInterceptorContext writerContext) throws IOException {
+      TokenStatus tokenStatus, Optional<Integer> httpStatus, WriterInterceptorContext writerContext) throws IOException {
     try {
       writerContext.proceed();
     }
@@ -82,7 +83,7 @@ public class PrometheusFilter extends AbstractBookendFilter {
     }
   }
 
-  public void recordRequestComplete(RequestData request, int responseStatus) {
+  public void recordRequestComplete(RequestData request, Optional<Integer> responseStatus) {
 
     String matchedUrlTemplate = (String)request.removeAttribute(MATCHED_URL_KEY);
 
@@ -98,7 +99,7 @@ public class PrometheusFilter extends AbstractBookendFilter {
           .labels(
               matchedUrlTemplate,
               request.getMethod().toString(),
-              String.valueOf(responseStatus))
+              String.valueOf(responseStatus.orElse(-1)))
           .inc();
     }
   }

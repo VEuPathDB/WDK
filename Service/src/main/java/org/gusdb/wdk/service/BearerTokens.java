@@ -1,7 +1,5 @@
 package org.gusdb.wdk.service;
 
-import javax.ws.rs.container.ContainerRequestContext;
-import javax.ws.rs.core.Cookie;
 import javax.ws.rs.core.HttpHeaders;
 
 import org.gusdb.fgputil.Tuples.ThreeTuple;
@@ -33,7 +31,7 @@ public class BearerTokens {
     }
 
     private static Unauthenticated expired(String rawToken, ExpiredTokenException e) {
-      return new Unauthenticated(rawToken, BadTokenStatus.INVALID, e);
+      return new Unauthenticated(rawToken, BadTokenStatus.EXPIRED, e);
     }
 
     private Unauthenticated(String rawToken, BadTokenStatus status, Exception cause) {
@@ -71,6 +69,10 @@ public class BearerTokens {
       return isLeft();
     }
 
+    public boolean isRegisteredUser() {
+      return !isUnauthenticatedOrGuest();
+    }
+
     public boolean isUnauthenticatedOrGuest() {
       return isRight() || getLeft().isGuest();
     }
@@ -95,7 +97,7 @@ public class BearerTokens {
     }
   }
 
-  public static String findRawBearerToken(RequestData request, ContainerRequestContext requestContext) {
+  public static String findRawBearerToken(RequestData request) {
     String authHeader = request.getHeader(HttpHeaders.AUTHORIZATION);
     if (authHeader != null) {
       // commented to avoid sensitive header value being written to logs
@@ -103,8 +105,7 @@ public class BearerTokens {
       return OAuthClient.getTokenFromAuthHeader(authHeader);
     }
     // otherwise try Authorization cookie
-    Cookie cookie = requestContext.getCookies().get(HttpHeaders.AUTHORIZATION);
-    return cookie == null ? null : cookie.getValue();
+    return request.getCookieValue(HttpHeaders.AUTHORIZATION);
   }
 
 }

@@ -189,13 +189,13 @@ public class RequestLoggingFilter extends AbstractBookendFilter {
       TokenStatus tokenStatus, int httpStatus, ContainerResponseContext response, boolean hasResponseBody) {
     if (!hasResponseBody) {
       // performContentWrite will not run. request is complete; log status
-      logRequestCompletion(request, tokenStatus, httpStatus, "no content");
+      logRequestCompletion(request, tokenStatus, Optional.of(httpStatus), "no content");
     }
   }
 
   @Override
   protected void performContentWrite(RequestData request, ExtendedUriInfo uriInfo, WdkModel wdkModel, TokenStatus tokenStatus,
-      int httpStatus, WriterInterceptorContext context) throws IOException {
+      Optional<Integer> httpStatus, WriterInterceptorContext context) throws IOException {
     try {
       // replace the context's OutputStream with a wrapper that records the size of the request
       CountingOutputStream countingOut = new CountingOutputStream(context.getOutputStream());
@@ -215,14 +215,15 @@ public class RequestLoggingFilter extends AbstractBookendFilter {
     }
   }
 
-  private static void logRequestCompletion(RequestData request, TokenStatus tokenStatus, int httpStatus, String bodyWriteStatus) {
+  private static void logRequestCompletion(RequestData request, TokenStatus tokenStatus, Optional<Integer> httpStatusOpt, String bodyWriteStatus) {
 
     // gather parameters for what action should be taken, then remove props from context object
     Boolean omitRequestLogging = (Boolean)request.removeAttribute(OMIT_REQUEST_LOGGING_PROP_KEY);
     RequestBodyAction action = (RequestBodyAction)request.removeAttribute(REQUEST_LOGGING_ACTION_PROP_KEY);
     Path filePath = (Path)request.removeAttribute(REQUEST_BODY_FILE_PATH_PROP_KEY); // will be null if action is NONE
 
-    boolean isErrorStatus = httpStatus >= 500 && httpStatus < 600;
+    int httpStatus = httpStatusOpt.orElse(-1);
+    boolean isErrorStatus = httpStatus == -1 || (httpStatus >= 500 && httpStatus < 600);
 
     //LOG.info("requestCompletion, omitRequestLogging=" + omitRequestLogging + ", action=" + action + ", isErrorStatus=" + isErrorStatus);
 

@@ -1,6 +1,7 @@
 package org.gusdb.wdk.service.filter;
 
 import java.io.IOException;
+import java.util.Optional;
 import java.util.function.Function;
 
 import javax.annotation.Priority;
@@ -214,7 +215,7 @@ public class CheckLoginFilter extends AbstractBookendFilter {
 
   @Override
   protected void performContentWrite(RequestData request, ExtendedUriInfo uriInfo, WdkModel wdkModel,
-      TokenStatus tokenStatus, int httpStatus, WriterInterceptorContext writerContext) throws IOException {
+      TokenStatus tokenStatus, Optional<Integer> httpStatus, WriterInterceptorContext writerContext) throws IOException {
     // nothing to do here but still need to perform write
     writerContext.proceed();
   }

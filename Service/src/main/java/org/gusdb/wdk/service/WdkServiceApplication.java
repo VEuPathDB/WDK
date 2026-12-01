@@ -17,18 +17,17 @@ import org.gusdb.wdk.service.filter.LoggingContextFilter;
 import org.gusdb.wdk.service.filter.MethodRewritingFilter;
 import org.gusdb.wdk.service.filter.PrometheusFilter;
 import org.gusdb.wdk.service.filter.RequestLoggingFilter;
-import org.gusdb.wdk.service.filter.RequestPrepFilter;
 import org.gusdb.wdk.service.provider.ExceptionMapper;
 import org.gusdb.wdk.service.provider.JsonSchemaProvider;
 import org.gusdb.wdk.service.service.AnswerService;
 import org.gusdb.wdk.service.service.ClientErrorReportingService;
 import org.gusdb.wdk.service.service.OntologyService;
 import org.gusdb.wdk.service.service.ProjectService;
-import org.gusdb.wdk.service.service.StrategyListsService;
 import org.gusdb.wdk.service.service.QuestionService;
 import org.gusdb.wdk.service.service.RecordService;
 import org.gusdb.wdk.service.service.SampleService;
 import org.gusdb.wdk.service.service.SessionService;
+import org.gusdb.wdk.service.service.StrategyListsService;
 import org.gusdb.wdk.service.service.SystemService;
 import org.gusdb.wdk.service.service.TemporaryFileService;
 import org.gusdb.wdk.service.service.TemporaryResultService;
@@ -71,7 +70,6 @@ public class WdkServiceApplication extends Application {
     .add(ExceptionMapper.class)
 
     // add filter classes
-    .add(RequestPrepFilter.class)
     .add(PrometheusFilter.class)
     .add(CheckLoginFilter.class)
     .add(LoggingContextFilter.class)
@@ -114,12 +112,6 @@ public class WdkServiceApplication extends Application {
     .add(SampleService.class)
 
     .toSet();
-  }
-
-  @Override
-  public Map<String, Object> getProperties() {
-      return Map.of("jersey.config.server.tracing.type", "ALL",
-                    "jersey.config.server.tracing.threshold", "INFO");
   }
 
   /**
