@@ -108,8 +108,8 @@ public class CheckLoginFilter extends AbstractBookendFilter {
     try {
       if (tokenStatus.isValid()) {
         ValidatedToken token = tokenStatus.getLeft();
-        User user = factory.convertToUser(token);
-        if (!user.isGuest() || isGuestUserAllowed(requestPath)) {
+        if (!token.isGuest() || isGuestUserAllowed(requestPath)) {
+          User user = factory.convertToUser(token);
           setRequestAttributes(request, token, user);
           LOG.info("Validated successfully.  Request will be processed for " +
               (user.isGuest() ? "guest" : "registered") + " user " + user.getUserId());
