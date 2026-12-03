@@ -36,7 +36,7 @@ public class CacheMgr {
   private final MetadataNewCache _metadataNewCache = new MetadataNewCache();
   private final OntologyCache _ontologyCache = new OntologyCache();
   private final ManagedMap<String, TwoTuple<User,AnswerRequest>> _answerRequestCache = new ManagedMap<>();
-  private final ManagedMap<Long, Boolean> _userReferencesInsertedCache = new ManagedMap<>(10000, 7000);
+  private final ManagedMap<Long, Boolean> _userReferencesInsertedCache = new ManagedMap<>(10000, 1000);
 
   private final Map<String,InMemoryCache<?,?>> _cacheRepo =
       new MapBuilder<String,InMemoryCache<?,?>>(new LinkedHashMap<String,InMemoryCache<?,?>>())
