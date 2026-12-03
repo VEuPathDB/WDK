@@ -11,7 +11,7 @@ import javax.ws.rs.ext.WriterInterceptorContext;
 import org.glassfish.jersey.server.ExtendedUriInfo;
 import org.gusdb.fgputil.web.RequestData;
 import org.gusdb.wdk.model.WdkModel;
-import org.gusdb.wdk.service.BearerTokens.TokenStatus;
+import org.gusdb.wdk.model.user.token.TokenStatus;
 
 import io.prometheus.client.Counter;
 import io.prometheus.client.Histogram;

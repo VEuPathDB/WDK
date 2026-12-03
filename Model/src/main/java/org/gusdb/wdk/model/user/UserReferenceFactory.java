@@ -12,7 +12,7 @@ import org.gusdb.oauth2.client.veupathdb.UserInfo;
 import org.gusdb.wdk.model.WdkModel;
 import org.gusdb.wdk.model.WdkModelException;
 
-class UserReferenceFactory {
+public class UserReferenceFactory {
 
   // -------------------------------------------------------------------------
   // database table and column definitions

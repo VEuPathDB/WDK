@@ -24,8 +24,8 @@ import org.gusdb.fgputil.web.RequestData;
 import org.gusdb.wdk.controller.ContextLookup;
 import org.gusdb.wdk.model.Utilities;
 import org.gusdb.wdk.model.WdkModel;
-import org.gusdb.wdk.service.BearerTokens;
-import org.gusdb.wdk.service.BearerTokens.TokenStatus;
+import org.gusdb.wdk.model.user.token.BearerTokenFactory;
+import org.gusdb.wdk.model.user.token.TokenStatus;
 
 public abstract class AbstractBookendFilter implements ContainerRequestFilter, ContainerResponseFilter, WriterInterceptor {
 
@@ -135,8 +135,8 @@ public abstract class AbstractBookendFilter implements ContainerRequestFilter, C
   private TokenStatus getBearerTokenStatus(RequestData request) {
     TokenStatus tokenStatus = (TokenStatus)request.getAttribute(BEARER_TOKEN_STATUS_ATTRIBUTE);
     if (tokenStatus == null) {
-      tokenStatus = BearerTokens.getBearerTokenStatus(
-          BearerTokens.findRawBearerToken(request), getWdkModel(request));
+      tokenStatus = new BearerTokenFactory(getWdkModel(request))
+          .getBearerTokenStatus(BearerTokenFactory.findRawBearerToken(request));
       request.setAttribute(BEARER_TOKEN_STATUS_ATTRIBUTE, tokenStatus);
     }
     return tokenStatus;

@@ -33,7 +33,7 @@ import org.glassfish.jersey.server.ExtendedUriInfo;
 import org.gusdb.fgputil.IoUtil;
 import org.gusdb.fgputil.web.RequestData;
 import org.gusdb.wdk.model.WdkModel;
-import org.gusdb.wdk.service.BearerTokens.TokenStatus;
+import org.gusdb.wdk.model.user.token.TokenStatus;
 import org.gusdb.wdk.service.service.SystemService;
 import org.json.JSONArray;
 import org.json.JSONObject;
