@@ -17,9 +17,9 @@ import org.gusdb.wdk.model.query.param.FilterParamNew.OntologyCache;
 import org.gusdb.wdk.model.user.User;
 
 /**
- * This class manages WDK's subclasses of ItemCache.  For now it will simply
- * be a grouping, but eventually (TODO) we would like to enable, configure, and
- * monitor the caches, at least on app startup but perhaps dynamically.
+ * This class manages WDK's subclasses of InMemoryCache.  Provides a place to
+ * group the caches for developer visibility and exposes them together for a
+ * service (ProjectService) to monitor cache statuses.
  * 
  * @author rdoherty
  */
@@ -32,11 +32,11 @@ public class CacheMgr {
   }
 
   private final InMemoryCache<String, EnumParamVocabInstance> _vocabCache = new InMemoryCache<>();
-
   private final InMemoryCache<String, List<Map<String,Object>>> _attributeMetaQueryCache = new InMemoryCache<>();
   private final MetadataNewCache _metadataNewCache = new MetadataNewCache();
   private final OntologyCache _ontologyCache = new OntologyCache();
   private final ManagedMap<String, TwoTuple<User,AnswerRequest>> _answerRequestCache = new ManagedMap<>();
+  private final ManagedMap<Long, Boolean> _userReferencesInsertedCache = new ManagedMap<>(10000, 7000);
 
   private final Map<String,InMemoryCache<?,?>> _cacheRepo =
       new MapBuilder<String,InMemoryCache<?,?>>(new LinkedHashMap<String,InMemoryCache<?,?>>())
@@ -45,6 +45,7 @@ public class CacheMgr {
       .put("FilterParamNew Metadata Cache", _metadataNewCache)
       .put("FilterParamNew Ontology Cache", _ontologyCache)
       .put("AnswerRequest Cache", _answerRequestCache)
+      .put("User References Inserted Cache", _userReferencesInsertedCache)
       .toMap();
 
   private CacheMgr() { }
@@ -54,6 +55,7 @@ public class CacheMgr {
   public MetadataNewCache getMetadataNewCache() { return _metadataNewCache; }
   public OntologyCache getOntologyNewCache() { return _ontologyCache; }
   public ManagedMap<String, TwoTuple<User,AnswerRequest>> getAnswerRequestCache() { return _answerRequestCache; }
+  public ManagedMap<Long, Boolean> getUserReferenceInsertedCache() { return _userReferencesInsertedCache; }
 
   // special getter lazily populates the repo with db-specific count caches
   public synchronized SqlCountCache getSqlCountCache(DatabaseInstance db) {
