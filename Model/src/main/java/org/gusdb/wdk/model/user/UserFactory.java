@@ -20,9 +20,7 @@ import org.gusdb.oauth2.client.veupathdb.UserInfo;
 import org.gusdb.oauth2.client.veupathdb.UserInfoImpl;
 import org.gusdb.oauth2.client.veupathdb.UserProperty;
 import org.gusdb.oauth2.exception.ConflictException;
-import org.gusdb.oauth2.exception.ExpiredTokenException;
 import org.gusdb.oauth2.exception.InvalidPropertiesException;
-import org.gusdb.oauth2.exception.InvalidTokenException;
 import org.gusdb.oauth2.shared.IdTokenFields;
 import org.gusdb.wdk.events.UserProfileUpdateEvent;
 import org.gusdb.wdk.model.WdkModel;
@@ -53,7 +51,6 @@ public class UserFactory {
   // -------------------------------------------------------------------------
 
   private final WdkModel _wdkModel;
-  private final UserReferenceFactory _userRefFactory;
   private final UserPasswordEmailer _emailer;
   private final OAuthConfig _config;
   private final OAuthClient _client;
@@ -65,26 +62,9 @@ public class UserFactory {
   public UserFactory(WdkModel wdkModel) {
     // save model for populating new users
     _wdkModel = wdkModel;
-    _userRefFactory = new UserReferenceFactory(wdkModel);
     _emailer = new UserPasswordEmailer(wdkModel);
     _config = wdkModel.getModelConfig();
     _client = new OAuthClient(OAuthClient.getTrustManager(wdkModel.getModelConfig()));
-  }
-
-  // -------------------------------------------------------------------------
-  // methods to manage tokens
-  // -------------------------------------------------------------------------
-
-  public ValidatedToken getBearerTokenFromAuthCode(String authCode, String redirectUri) throws InvalidPropertiesException {
-    return _client.getBearerTokenFromAuthCode(_config, authCode, redirectUri);
-  }
-
-  public ValidatedToken getBearerTokenFromCredentials(String email, String password, String redirectUrl) throws InvalidPropertiesException {
-    return _client.getBearerTokenFromUsernamePassword(_config,  email, password, redirectUrl);
-  }
-
-  public ValidatedToken validateBearerToken(String rawToken) throws InvalidTokenException, ExpiredTokenException {
-    return _client.getValidatedEcdsaSignedToken(_config.getOauthUrl(), rawToken);
   }
 
   // -------------------------------------------------------------------------
@@ -93,7 +73,7 @@ public class UserFactory {
 
   public User convertToUser(ValidatedToken token) throws WdkModelException {
     User user = new UserImpl(_wdkModel, _client, _config, token);
-    _userRefFactory.addUserReference(user);
+    new UserReferenceFactory(_wdkModel).addUserReference(user);
     return user;
   }
 
@@ -116,7 +96,7 @@ public class UserFactory {
       String password = userTuple.getSecond();
   
       // add user to this user DB (will be added to other user DBs as needed during login)
-      _userRefFactory.addUserReference(user);
+      new UserReferenceFactory(_wdkModel).addUserReference(user);
   
       // if needed, send user temporary password via email
       if (_emailer.isSendWelcomeEmail()) {

@@ -22,11 +22,11 @@ import org.gusdb.wdk.service.service.AnswerService;
 import org.gusdb.wdk.service.service.ClientErrorReportingService;
 import org.gusdb.wdk.service.service.OntologyService;
 import org.gusdb.wdk.service.service.ProjectService;
-import org.gusdb.wdk.service.service.StrategyListsService;
 import org.gusdb.wdk.service.service.QuestionService;
 import org.gusdb.wdk.service.service.RecordService;
 import org.gusdb.wdk.service.service.SampleService;
 import org.gusdb.wdk.service.service.SessionService;
+import org.gusdb.wdk.service.service.StrategyListsService;
 import org.gusdb.wdk.service.service.SystemService;
 import org.gusdb.wdk.service.service.TemporaryFileService;
 import org.gusdb.wdk.service.service.TemporaryResultService;
@@ -112,7 +112,6 @@ public class WdkServiceApplication extends Application {
 
     .toSet();
   }
-
 
   /**
    * Convenience method for subclasses to filter WDK services by class
