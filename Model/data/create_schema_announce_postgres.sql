@@ -113,6 +113,7 @@ INSERT INTO announce.projects(PROJECT_ID, PROJECT_NAME) VALUES(90, 'AmoebaDB');
 INSERT INTO announce.projects(PROJECT_ID, PROJECT_NAME) VALUES(100, 'VectorBase');
 INSERT INTO announce.projects(PROJECT_ID, PROJECT_NAME) VALUES(110, 'MicrobiomeDB');
 INSERT INTO announce.projects(PROJECT_ID, PROJECT_NAME) VALUES(120, 'UniDB');
+INSERT INTO announce.projects(PROJECT_ID, PROJECT_NAME) VALUES (130, 'HelminthDB');
 INSERT INTO announce.projects(PROJECT_ID, PROJECT_NAME) VALUES(3, 'PiroplasmaDB');
 INSERT INTO announce.projects(PROJECT_ID, PROJECT_NAME) VALUES(13, 'FungiDB');
 INSERT INTO announce.projects(PROJECT_ID, PROJECT_NAME) VALUES(23, 'OrthoMCL');
