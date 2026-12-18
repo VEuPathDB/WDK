@@ -20,6 +20,7 @@ import org.gusdb.wdk.service.provider.ExceptionMapper;
 import org.gusdb.wdk.service.provider.JsonSchemaProvider;
 import org.gusdb.wdk.service.service.AnswerService;
 import org.gusdb.wdk.service.service.ClientErrorReportingService;
+import org.gusdb.wdk.service.service.JerseyPathsService;
 import org.gusdb.wdk.service.service.OntologyService;
 import org.gusdb.wdk.service.service.ProjectService;
 import org.gusdb.wdk.service.service.QuestionService;
@@ -109,6 +110,7 @@ public class WdkServiceApplication extends Application {
 
     // test
     .add(SampleService.class)
+    .add(JerseyPathsService.class)
 
     .toSet();
   }
