@@ -35,6 +35,7 @@ import org.gusdb.wdk.model.config.ModelConfig.AuthenticationMethod;
 import org.gusdb.wdk.model.user.StepFactory;
 import org.gusdb.wdk.model.user.User;
 import org.gusdb.wdk.model.user.UserFactory;
+import org.gusdb.wdk.model.user.token.BearerTokenFactory;
 import org.gusdb.wdk.service.request.LoginRequest;
 import org.gusdb.wdk.service.request.exception.RequestMisformatException;
 import org.gusdb.wdk.service.statustype.MethodNotAllowedStatusType;
@@ -150,9 +151,9 @@ public class SessionService extends AbstractWdkService {
       }
 
       // Use auth code to get the bearer token, then convert to User
-      UserFactory userFactory = wdkModel.getUserFactory();
-      ValidatedToken bearerToken = userFactory.getBearerTokenFromAuthCode(authCode, appUrl);
-      User newUser = userFactory.convertToUser(bearerToken);
+      ValidatedToken bearerToken = new BearerTokenFactory(wdkModel)
+          .getBearerTokenFromAuthCode(authCode, appUrl);
+      User newUser = new UserFactory(wdkModel).convertToUser(bearerToken);
 
       // transfer ownership from guest to logged-in user
       transferOwnership(oldUser, newUser, wdkModel);
@@ -199,9 +200,9 @@ public class SessionService extends AbstractWdkService {
       }
 
       // Use passed credentials to get the bearer token, then convert to User
-      UserFactory userFactory = wdkModel.getUserFactory();
-      ValidatedToken bearerToken = userFactory.getBearerTokenFromCredentials(request.getEmail(), request.getPassword(), appUrl);
-      User newUser = userFactory.convertToUser(bearerToken);
+      ValidatedToken bearerToken = new BearerTokenFactory(wdkModel)
+          .getBearerTokenFromCredentials(request.getEmail(), request.getPassword(), appUrl);
+      User newUser = new UserFactory(wdkModel).convertToUser(bearerToken);
 
       // transfer ownership from guest to logged-in user
       transferOwnership(oldUser, newUser, wdkModel);

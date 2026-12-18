@@ -9,10 +9,11 @@ import org.gusdb.fgputil.db.pool.DatabaseInstance;
 import org.gusdb.fgputil.db.runner.SQLRunner;
 import org.gusdb.fgputil.db.runner.SQLRunnerException;
 import org.gusdb.oauth2.client.veupathdb.UserInfo;
+import org.gusdb.wdk.cache.CacheMgr;
 import org.gusdb.wdk.model.WdkModel;
 import org.gusdb.wdk.model.WdkModelException;
 
-class UserReferenceFactory {
+public class UserReferenceFactory {
 
   // -------------------------------------------------------------------------
   // database table and column definitions
@@ -72,14 +73,29 @@ class UserReferenceFactory {
   public int addUserReference(UserInfo user) throws WdkModelException {
     try {
       long userId = user.getUserId();
+
+      // check in-memory cache to see if this user has already been inserted
+      //   by this application runtime (inserting if not already present)
+      if (CacheMgr.get().getUserReferenceInsertedCache().get(userId) != null) {
+        // already inserted this user
+        return 0;
+      }
+
       boolean isGuest = user.isGuest();
       Date insertedOn = new Date();
+
       String sql = getInsertUserRefSql()
           .replace(USER_SCHEMA_MACRO, _userSchema)
           .replace(IS_GUEST_VALUE_MACRO, _userDb.getPlatform().convertBoolean(isGuest).toString())
           .replace(FIRST_ACCESS_MACRO, _userDb.getPlatform().toDbDateSqlValue(insertedOn));
-      return new SQLRunner(_userDb.getDataSource(), sql, "insert-user-ref")
+
+      int inserted = new SQLRunner(_userDb.getDataSource(), sql, "insert-user-ref")
           .executeUpdate(new Object[]{userId}, INSERT_USER_REF_PARAM_TYPES);
+
+      // add ID to local cache so we don't do this again until webapp reload
+      CacheMgr.get().getUserReferenceInsertedCache().put(userId, true);
+
+      return inserted;
     }
     catch (SQLRunnerException e) {
       throw WdkModelException.translateFrom(e);
