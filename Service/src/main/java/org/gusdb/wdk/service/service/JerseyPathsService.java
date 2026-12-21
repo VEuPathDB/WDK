@@ -3,9 +3,11 @@ package org.gusdb.wdk.service.service;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
+import java.util.Set;
 
 import javax.ws.rs.GET;
 import javax.ws.rs.Path;
@@ -27,32 +29,38 @@ public class JerseyPathsService extends AbstractWdkService {
   @Produces(MediaType.TEXT_PLAIN)
   public String listRoutes() {
     this.assertAdmin();
-    Map<String,List<String>> routes = new HashMap<>();
+    Map<String,Set<String>> routes = new HashMap<>();
     for (Resource r : resourceContext.getResourceModel().getResources()) {
       collect(r, "", routes);
     }
     StringBuilder out = new StringBuilder();
-    for (Entry<String,List<String>> entry : routes.entrySet()) {
+    for (Entry<String,Set<String>> entry : routes.entrySet()) {
+      if ("OPTIONS".equals(entry.getKey())) continue;
       out.append("\n\n" + entry.getKey() + "\n\n");
-      Collections.sort(entry.getValue());
-      out.append(String.join("\n", entry.getValue()));
+      List<String> sorted = new ArrayList<>(entry.getValue());
+      Collections.sort(sorted);
+      out.append(String.join("\n", sorted));
     }
     return out.toString();
   }
 
-  private void collect(Resource resource, String basePath, Map<String,List<String>> out) {
+  private void collect(Resource resource, String basePath, Map<String,Set<String>> out) {
     String path = join(basePath, resource.getPath());
 
     for (ResourceMethod m : resource.getResourceMethods()) {
-      out.computeIfAbsent(m.getHttpMethod(), method -> new ArrayList<>()).add(path);
+      addRoute(m.getHttpMethod(), path, out);
     }
     // Sub-resource locators: the target is resolved at runtime, so it can't be listed statically
     if (resource.getResourceLocator() != null) {
-      out.computeIfAbsent("*", method -> new ArrayList<>()).add(path + " (sub-resource locator)");
+      addRoute("*", path + " (sub-resource locator)", out);
     }
     for (Resource child : resource.getChildResources()) {
       collect(child, path, out);
     }
+  }
+
+  private void addRoute(String httpMethod, String path, Map<String, Set<String>> out) {
+    out.computeIfAbsent(httpMethod, m -> new HashSet<>()).add(path.trim());
   }
 
   private String join(String a, String b) {
