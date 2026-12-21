@@ -1,16 +1,21 @@
 package org.gusdb.wdk.service.service;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Map.Entry;
+
 import javax.ws.rs.GET;
 import javax.ws.rs.Path;
 import javax.ws.rs.Produces;
 import javax.ws.rs.core.Context;
 import javax.ws.rs.core.MediaType;
+
 import org.glassfish.jersey.server.ExtendedResourceContext;
 import org.glassfish.jersey.server.model.Resource;
 import org.glassfish.jersey.server.model.ResourceMethod;
-
-import java.util.ArrayList;
-import java.util.List;
 
 @Path("/docs/routes")
 public class JerseyPathsService extends AbstractWdkService {
@@ -22,22 +27,28 @@ public class JerseyPathsService extends AbstractWdkService {
   @Produces(MediaType.TEXT_PLAIN)
   public String listRoutes() {
     this.assertAdmin();
-    List<String> routes = new ArrayList<>();
+    Map<String,List<String>> routes = new HashMap<>();
     for (Resource r : resourceContext.getResourceModel().getResources()) {
       collect(r, "", routes);
     }
-    return String.join("\n", routes);
+    StringBuilder out = new StringBuilder();
+    for (Entry<String,List<String>> entry : routes.entrySet()) {
+      out.append("\n\n" + entry.getKey() + "\n\n");
+      Collections.sort(entry.getValue());
+      out.append(String.join("\n", entry.getValue()));
+    }
+    return out.toString();
   }
 
-  private void collect(Resource resource, String basePath, List<String> out) {
+  private void collect(Resource resource, String basePath, Map<String,List<String>> out) {
     String path = join(basePath, resource.getPath());
 
     for (ResourceMethod m : resource.getResourceMethods()) {
-      out.add(m.getHttpMethod() + " " + path);
+      out.computeIfAbsent(m.getHttpMethod(), method -> new ArrayList<>()).add(path);
     }
     // Sub-resource locators: the target is resolved at runtime, so it can't be listed statically
     if (resource.getResourceLocator() != null) {
-      out.add("*  " + path + "  (sub-resource locator)");
+      out.computeIfAbsent("*", method -> new ArrayList<>()).add(path + " (sub-resource locator)");
     }
     for (Resource child : resource.getChildResources()) {
       collect(child, path, out);
