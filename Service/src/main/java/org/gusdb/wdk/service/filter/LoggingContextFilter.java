@@ -10,6 +10,8 @@ import javax.servlet.http.HttpServletRequest;
 import javax.ws.rs.WebApplicationException;
 import javax.ws.rs.container.ContainerRequestContext;
 import javax.ws.rs.container.ContainerRequestFilter;
+import javax.ws.rs.container.ContainerResponseContext;
+import javax.ws.rs.container.ContainerResponseFilter;
 import javax.ws.rs.container.PreMatching;
 import javax.ws.rs.ext.WriterInterceptor;
 import javax.ws.rs.ext.WriterInterceptorContext;
@@ -20,8 +22,8 @@ import org.gusdb.fgputil.web.RequestData;
 import org.gusdb.wdk.controller.ContextLookup;
 
 @PreMatching
-@Priority(30)
-public class LoggingContextFilter implements ContainerRequestFilter, WriterInterceptor {
+@Priority(10)
+public class LoggingContextFilter implements ContainerRequestFilter, ContainerResponseFilter, WriterInterceptor {
 
   private static final AtomicInteger requestId = new AtomicInteger(1);
 
@@ -44,9 +46,22 @@ public class LoggingContextFilter implements ContainerRequestFilter, WriterInter
   }
 
   @Override
+  public void filter(ContainerRequestContext requestContext, ContainerResponseContext responseContext)
+      throws IOException {
+    if (responseContext.getEntity() == null) {
+      // only clear context here if empty response body
+      ThreadLocalLoggingVars.clearValues();
+    }
+  }
+
+  @Override
   public void aroundWriteTo(WriterInterceptorContext context) throws IOException, WebApplicationException {
-    context.proceed();
-    ThreadLocalLoggingVars.clearValues();
+    try {
+      context.proceed();
+    }
+    finally {
+      ThreadLocalLoggingVars.clearValues();
+    }
   }
 
 }

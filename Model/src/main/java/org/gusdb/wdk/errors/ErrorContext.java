@@ -29,6 +29,10 @@ public class ErrorContext {
     private final String _logMarker;
     private final Date _date;
 
+    public ErrorContext(WdkModel wdkModel, ErrorLocation errorLocation) {
+      this(wdkModel, new EmptyRequestSnapshot(wdkModel), errorLocation);
+    }
+
     public ErrorContext(WdkModel wdkModel, RequestSnapshot requestData,
             ErrorLocation errorLocation) {
         _wdkModel = wdkModel;
