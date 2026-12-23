@@ -8,6 +8,7 @@ import javax.annotation.Priority;
 import javax.servlet.ServletContext;
 import javax.ws.rs.container.ContainerRequestContext;
 import javax.ws.rs.container.ContainerRequestFilter;
+import javax.ws.rs.container.PreMatching;
 import javax.ws.rs.core.Context;
 import javax.ws.rs.core.MediaType;
 import javax.ws.rs.core.Response;
@@ -15,7 +16,8 @@ import javax.ws.rs.core.Response.Status;
 
 import org.gusdb.wdk.controller.ContextLookup;
 
-@Priority(20)
+@PreMatching
+@Priority(30)
 public class ClientCacheExpirationFilter implements ContainerRequestFilter {
 
   private static final String CLIENT_WDK_TIMESTAMP_HEADER = "x-client-wdk-timestamp";
